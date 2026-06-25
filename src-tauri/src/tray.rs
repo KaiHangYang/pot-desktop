@@ -4,7 +4,7 @@ use crate::window::config_window;
 use crate::window::input_translate;
 use crate::window::ocr_recognize;
 use crate::window::ocr_translate;
-use crate::window::updater_window;
+// use crate::window::updater_window;
 use log::info;
 use tauri::CustomMenuItem;
 use tauri::GlobalShortcutManager;
@@ -94,6 +94,8 @@ pub fn update_tray(app_handle: tauri::AppHandle, mut language: String, mut copy_
             .unwrap(),
         _ => {}
     }
+    // Temporarily disable check_update menu item
+    let _ = tray_handle.get_item("check_update").set_enabled(false);
 }
 
 pub fn tray_event_handler<'a>(app: &'a AppHandle, event: SystemTrayEvent) {
@@ -187,7 +189,7 @@ fn on_config_click() {
 }
 
 fn on_check_update_click() {
-    updater_window();
+    // updater_window();
 }
 fn on_view_log_click(app: &AppHandle) {
     use tauri::api::path::app_log_dir;

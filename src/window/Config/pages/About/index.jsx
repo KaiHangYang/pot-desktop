@@ -159,7 +159,7 @@ export default function About() {
             </div>
             <div className='content-center px-[40px]'>
                 <div className='flex justify-between'>
-                    <Button
+                    {/* <Button
                         variant='light'
                         className='my-[5px]'
                         size='sm'
@@ -168,7 +168,7 @@ export default function About() {
                         }}
                     >
                         {t('config.about.check_update')}
-                    </Button>
+                    </Button> */}
                     <Button
                         variant='light'
                         className='my-[5px]'
