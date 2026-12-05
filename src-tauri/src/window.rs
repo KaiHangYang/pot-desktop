@@ -312,6 +312,43 @@ pub fn recognize_window() {
     window.emit("new_image", "").unwrap();
 }
 
+pub fn asr_window() {
+    let (window, exists) = build_window("asr", "Asr");
+    if exists {
+        window.set_focus().unwrap();
+        return;
+    }
+    let width = match get("asr_window_width") {
+        Some(v) => v.as_i64().unwrap(),
+        None => {
+            set("asr_window_width", 800);
+            800
+        }
+    };
+    let height = match get("asr_window_height") {
+        Some(v) => v.as_i64().unwrap(),
+        None => {
+            set("asr_window_height", 400);
+            400
+        }
+    };
+    let monitor = window.current_monitor().unwrap().unwrap();
+    let dpi = monitor.scale_factor();
+    window
+        .set_size(tauri::PhysicalSize::new(
+            (width as f64) * dpi,
+            (height as f64) * dpi,
+        ))
+        .unwrap();
+    window.center().unwrap();
+    window.set_focus().unwrap();
+    window.emit("new_audio", "").unwrap();
+}
+
+pub fn asr_record() {
+    asr_window();
+}
+
 #[cfg(not(target_os = "macos"))]
 fn screenshot_window() -> Window {
     let (window, _exists) = build_window("screenshot", "Screenshot");

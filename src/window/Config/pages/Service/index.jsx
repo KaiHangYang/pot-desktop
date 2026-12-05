@@ -9,6 +9,7 @@ import Translate from './Translate';
 import Recognize from './Recognize';
 import Collection from './Collection';
 import Tts from './Tts';
+import Asr from './Asr';
 import { ServiceType } from '../../../../utils/service_instance';
 
 let unlisten = null;
@@ -18,7 +19,7 @@ export default function Service() {
     const { t } = useTranslation();
 
     const loadPluginList = async () => {
-        const serviceTypeList = ['translate', 'tts', 'recognize', 'collection'];
+        const serviceTypeList = ['translate', 'tts', 'recognize', 'asr', 'collection'];
         let temp = {};
         for (const serviceType of serviceTypeList) {
             temp[serviceType] = {};
@@ -80,6 +81,12 @@ export default function Service() {
                     title={t(`config.service.tts`)}
                 >
                     <Tts pluginList={pluginList[ServiceType.TTS]} />
+                </Tab>
+                <Tab
+                    key='asr'
+                    title={t(`config.service.asr`)}
+                >
+                    <Asr pluginList={pluginList[ServiceType.ASR]} />
                 </Tab>
                 <Tab
                     key='collection'

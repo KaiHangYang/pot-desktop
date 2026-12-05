@@ -153,6 +153,7 @@
                 "input_translate": "Text Translation",
                 "ocr_recognize": "Text Recognition",
                 "ocr_translate": "Screenshot Translation",
+                "asr": "Speech Recognition",
                 "is_register": "The hotkey is already registered",
                 "success": "Hotkey register success",
                 "set_hotkey": "Press to Set Hotkey"
@@ -163,6 +164,7 @@
                 "translate": "Translate",
                 "tts": "TTS",
                 "recognize": "Recognize",
+                "asr": "Speech Recognition",
                 "collection": "Collection",
                 "least": "Please keep at least one",
                 "add_builtin_service": "Add Builtin Service",
@@ -457,6 +459,14 @@
                     "name": "Collection Name",
                     "token": "Token"
                 }
+            },
+            "asr": {
+                "openai_asr": {
+                    "title": "OpenAI Compatible (Whisper)",
+                    "requestPath": "Request Path",
+                    "apiKey": "API Key",
+                    "model": "Model"
+                }
             }
         },
         "translate": {
@@ -476,6 +486,16 @@
             "copy_text": "Copy",
             "delete_newline": "Delete Newline",
             "delete_space": "Delete Space"
+        },
+        "asr": {
+            "recognize": "Recognize",
+            "start": "Start Recording",
+            "stop": "Stop Recording",
+            "upload": "Upload File",
+            "upload_hint": "Any audio format supported",
+            "processing": "Recognizing…",
+            "permission_denied": "Cannot access microphone, check system permissions",
+            "copy_text": "Copy Text"
         }
     }
 }

@@ -12,6 +12,7 @@ import Recognize from './window/Recognize';
 import Updater from './window/Updater';
 import { store } from './utils/store';
 import Config from './window/Config';
+import Asr from './window/Asr';
 import { useConfig } from './hooks';
 import './style.css';
 import './i18n';
@@ -21,6 +22,7 @@ const windowMap = {
     screenshot: <Screenshot />,
     recognize: <Recognize />,
     config: <Config />,
+    asr: <Asr />,
     updater: <Updater />,
 };
 

@@ -153,6 +153,7 @@
                 "input_translate": "输入翻译",
                 "ocr_recognize": "文字识别",
                 "ocr_translate": "截图翻译",
+                "asr": "语音识别",
                 "is_register": "快捷键已被注册",
                 "success": "快捷键注册成功",
                 "set_hotkey": "按下按键设置快捷键"
@@ -163,6 +164,7 @@
                 "translate": "翻译",
                 "tts": "语音合成",
                 "recognize": "文字识别",
+                "asr": "语音识别",
                 "collection": "生词本",
                 "least": "请至少保留一个",
                 "add_builtin_service": "添加内置服务",
@@ -457,6 +459,14 @@
                     "name": "生词本名称",
                     "token": "Token"
                 }
+            },
+            "asr": {
+                "openai_asr": {
+                    "title": "OpenAI 兼容 (Whisper)",
+                    "requestPath": "请求地址",
+                    "apiKey": "API Key",
+                    "model": "模型"
+                }
             }
         },
         "translate": {
@@ -476,6 +486,16 @@
             "copy_text": "复制",
             "delete_newline": "删除换行",
             "delete_space": "删除空格"
+        },
+        "asr": {
+            "recognize": "识别",
+            "start": "开始录音",
+            "stop": "停止录音",
+            "upload": "上传文件",
+            "upload_hint": "支持任意音频格式",
+            "processing": "正在识别…",
+            "permission_denied": "无法访问麦克风，请检查系统权限设置",
+            "copy_text": "复制文本"
         }
     }
 }

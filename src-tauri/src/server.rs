@@ -45,8 +45,14 @@ fn http_handle(request: Request) {
         "/ocr_translate?screenshot=false" => handle_ocr_translate(request),
         "/ocr_recognize?screenshot=true" => handle_ocr_recognize(request),
         "/ocr_translate?screenshot=true" => handle_ocr_translate(request),
+        "/asr" => handle_asr(request),
         _ => warn!("Unknown request url: {}", request.url()),
     }
+}
+
+fn handle_asr(request: Request) {
+    asr_record();
+    response_ok(request);
 }
 
 fn handle_config(request: Request) {

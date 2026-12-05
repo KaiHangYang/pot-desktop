@@ -94,11 +94,13 @@ pub fn check_service_available() -> Result<(), Error> {
     ];
     let builtin_tts_list: Vec<&str> = vec!["lingva_tts", "openai_tts"];
     let builtin_collection_list: Vec<&str> = vec!["anki", "eudic"];
+    let builtin_asr_list: Vec<&str> = vec!["openai_asr"];
 
     let plugin_recognize_list: Vec<String> = get_plugin_list("recognize").unwrap_or_default();
     let plugin_translate_list: Vec<String> = get_plugin_list("translate").unwrap_or_default();
     let plugin_tts_list: Vec<String> = get_plugin_list("tts").unwrap_or_default();
     let plugin_collection_list: Vec<String> = get_plugin_list("collection").unwrap_or_default();
+    let plugin_asr_list: Vec<String> = get_plugin_list("asr").unwrap_or_default();
     if let Some(recognize_service_list) = get("recognize_service_list") {
         let recognize_service_list: Vec<String> = serde_json::from_value(recognize_service_list)?;
         check_available(
@@ -133,6 +135,15 @@ pub fn check_service_available() -> Result<(), Error> {
             builtin_collection_list,
             plugin_collection_list,
             "collection_service_list",
+        );
+    }
+    if let Some(asr_service_list) = get("asr_service_list") {
+        let asr_service_list: Vec<String> = serde_json::from_value(asr_service_list)?;
+        check_available(
+            asr_service_list,
+            builtin_asr_list,
+            plugin_asr_list,
+            "asr_service_list",
         );
     }
     Ok(())

@@ -3,6 +3,7 @@ export enum ServiceType {
     RECOGNIZE = 'recognize',
     TTS = 'tts',
     COLLECTION = 'collection',
+    ASR = 'asr',
 }
 
 export enum ServiceSourceType {
