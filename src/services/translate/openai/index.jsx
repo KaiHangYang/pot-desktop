@@ -5,18 +5,24 @@ import { defaultRequestArguments } from './Config';
 export async function translate(text, from, to, options) {
     const { config, setResult, detect } = options;
 
-    let { service, requestPath, model, apiKey, stream, promptList, requestArguments } = config;
+    const { service, model, apiKey, stream, requestArguments } = config;
+    let { requestPath, promptList } = config;
 
-    if (!/https?:\/\/.+/.test(requestPath)) {
+    requestPath = requestPath.trim();
+    if (!/^https?:\/\//i.test(requestPath)) {
         requestPath = `https://${requestPath}`;
     }
     const apiUrl = new URL(requestPath);
 
-    // in openai like api, /v1 is not required
-    if (service === 'openai' && !apiUrl.pathname.endsWith('/chat/completions')) {
-        // not openai like, populate completion endpoint
-        apiUrl.pathname += apiUrl.pathname.endsWith('/') ? '' : '/';
-        apiUrl.pathname += 'v1/chat/completions';
+    if (service === 'openai') {
+        const path = apiUrl.pathname.replace(/\/+$/, '');
+        if (path.endsWith('/chat/completions')) {
+            apiUrl.pathname = path;
+        } else if (path.endsWith('/v1')) {
+            apiUrl.pathname = `${path}/chat/completions`;
+        } else {
+            apiUrl.pathname = `${path}/v1/chat/completions`;
+        }
     }
 
     // 兼容旧版
@@ -66,57 +72,10 @@ export async function translate(text, from, to, options) {
             headers: headers,
             body: JSON.stringify(body),
         });
-        if (res.ok) {
-            let target = '';
-            const reader = res.body.getReader();
-            try {
-                let temp = '';
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) {
-                        setResult(target.trim());
-                        return target.trim();
-                    }
-                    const str = new TextDecoder().decode(value);
-                    let datas = str.split('data:');
-                    for (let data of datas) {
-                        if (data.trim() !== '' && data.trim() !== '[DONE]') {
-                            try {
-                                if (temp !== '') {
-                                    data = temp + data.trim();
-                                    let result = JSON.parse(data.trim());
-                                    if (result.choices[0].delta.content) {
-                                        target += result.choices[0].delta.content;
-                                        if (setResult) {
-                                            setResult(target + '_');
-                                        } else {
-                                            return '[STREAM]';
-                                        }
-                                    }
-                                    temp = '';
-                                } else {
-                                    let result = JSON.parse(data.trim());
-                                    if (result.choices[0].delta.content) {
-                                        target += result.choices[0].delta.content;
-                                        if (setResult) {
-                                            setResult(target + '_');
-                                        } else {
-                                            return '[STREAM]';
-                                        }
-                                    }
-                                }
-                            } catch {
-                                temp = data.trim();
-                            }
-                        }
-                    }
-                }
-            } finally {
-                reader.releaseLock();
-            }
-        } else {
-            throw `Http Request Error\nHttp Status: ${res.status}\n${JSON.stringify(res.data)}`;
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}\n${await res.text()}`);
         }
+        return readTranslationStream(res.body, setResult);
     } else {
         let res = await fetch(apiUrl.href, {
             method: 'POST',
@@ -126,26 +85,78 @@ export async function translate(text, from, to, options) {
         if (res.ok) {
             let result = res.data;
             const { choices } = result;
-            if (choices) {
-                let target = choices[0].message.content.trim();
-                if (target) {
-                    if (target.startsWith('"')) {
-                        target = target.slice(1);
-                    }
-                    if (target.endsWith('"')) {
-                        target = target.slice(0, -1);
-                    }
-                    return target.trim();
-                } else {
-                    throw JSON.stringify(choices);
+            let target = choices?.[0]?.message?.content?.trim();
+            if (target) {
+                if (target.startsWith('"')) {
+                    target = target.slice(1);
                 }
-            } else {
-                throw JSON.stringify(result);
+                if (target.endsWith('"')) {
+                    target = target.slice(0, -1);
+                }
+                return target.trim();
             }
+            throw JSON.stringify(result);
         } else {
             throw `Http Request Error\nHttp Status: ${res.status}\n${JSON.stringify(res.data)}`;
         }
     }
+}
+
+async function readTranslationStream(body, setResult) {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let data = [];
+    let target = '';
+    let finished = false;
+
+    try {
+        while (!finished) {
+            const { done, value } = await reader.read();
+            buffer += done ? decoder.decode() + '\n\n' : decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                if (line.startsWith('data:')) {
+                    data.push(line.slice(5).replace(/^ /, ''));
+                } else if (line === '' && data.length > 0) {
+                    const payload = data.join('\n').trim();
+                    data = [];
+                    if (payload === '[DONE]') {
+                        finished = true;
+                        break;
+                    }
+                    if (!payload) {
+                        continue;
+                    }
+                    const event = JSON.parse(payload);
+                    if (event.error) {
+                        throw new Error(event.error.message ?? JSON.stringify(event.error));
+                    }
+                    const content = event.choices?.[0]?.delta?.content;
+                    if (typeof content === 'string' && content) {
+                        target += content;
+                        setResult?.(target + '_');
+                    }
+                }
+            }
+
+            if (done) {
+                break;
+            }
+        }
+    } finally {
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+    }
+
+    target = target.trim();
+    if (!target) {
+        throw new Error('OpenAI stream returned no translation content.');
+    }
+    setResult?.(target);
+    return target;
 }
 
 export * from './Config';
