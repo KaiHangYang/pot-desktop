@@ -23,7 +23,11 @@ import { store } from '../../../../utils/store';
 import { info } from 'tauri-plugin-log-api';
 import { debug } from 'tauri-plugin-log-api';
 
-export const sourceTextAtom = atom('');
+export const translationRequestAtom = atom({ text: '' });
+const sourceTextAtom = atom(
+    (get) => get(translationRequestAtom).text,
+    (_get, set, text) => set(translationRequestAtom, { text })
+);
 export const detectLanguageAtom = atom('');
 
 let unlisten = null;

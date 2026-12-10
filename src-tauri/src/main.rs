@@ -166,7 +166,8 @@ fn main() {
             font_list,
             aliyun,
             clear_webview_cache,
-            stream_fetch
+            stream_fetch,
+            openai_translate_request
         ])
         .on_system_tray_event(tray_event_handler)
         .build(tauri::generate_context!())

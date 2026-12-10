@@ -34,7 +34,7 @@ import useMeasure from 'react-use-measure';
 import * as builtinCollectionServices from '../../../../services/collection';
 import { sourceLanguageAtom, targetLanguageAtom } from '../LanguageArea';
 import { useConfig, useToastStyle, useVoice } from '../../../../hooks';
-import { sourceTextAtom, detectLanguageAtom } from '../SourceArea';
+import { translationRequestAtom, detectLanguageAtom } from '../SourceArea';
 import { invoke_plugin } from '../../../../utils/invoke_plugin';
 import * as builtinServices from '../../../../services/translate';
 import * as builtinTtsServices from '../../../../services/tts';
@@ -48,8 +48,6 @@ import {
     getServiceSouceType,
     whetherPluginService,
 } from '../../../../utils/service_instance';
-
-let translateID = [];
 
 export default function TargetArea(props) {
     const { index, name, translateServiceInstanceList, pluginList, serviceInstanceConfigMap, ...drag } = props;
@@ -71,7 +69,9 @@ export default function TargetArea(props) {
     const [result, setResult] = useState('');
     const [error, setError] = useState('');
 
-    const sourceText = useAtomValue(sourceTextAtom);
+    const translationRequest = useAtomValue(translationRequestAtom);
+    const { text: sourceText } = translationRequest;
+    const activeRequest = useRef();
     const sourceLanguage = useAtomValue(sourceLanguageAtom);
     const targetLanguage = useAtomValue(targetLanguageAtom);
     const [autoCopy] = useConfig('translate_auto_copy', 'disable');
@@ -96,6 +96,7 @@ export default function TargetArea(props) {
     useEffect(() => {
         setResult('');
         setError('');
+        setIsLoading(false);
         if (
             sourceText.trim() !== '' &&
             sourceLanguage &&
@@ -113,8 +114,9 @@ export default function TargetArea(props) {
             }
             translate();
         }
+        return () => activeRequest.current?.abort();
     }, [
-        sourceText,
+        translationRequest,
         sourceLanguage,
         targetLanguage,
         autoCopy,
@@ -160,9 +162,19 @@ export default function TargetArea(props) {
         };
     }
 
-    const translate = async () => {
-        let id = nanoid();
-        translateID[index] = id;
+    const translate = () => {
+        activeRequest.current?.abort();
+        const controller = new AbortController();
+        activeRequest.current = controller;
+        const { signal } = controller;
+
+        const showError = (error) => {
+            if (signal.aborted) return;
+            info(`[${currentTranslateServiceInstanceKey}]reject:` + error);
+            setError(String(error));
+            setIsLoading(false);
+            setHide(false);
+        };
 
         const translateServiceName = getServiceName(currentTranslateServiceInstanceKey);
 
@@ -178,20 +190,23 @@ export default function TargetArea(props) {
                 const instanceConfig = serviceInstanceConfigMap[currentTranslateServiceInstanceKey];
                 instanceConfig['enable'] = 'true';
                 const setHideOnce = invokeOnce(setHide);
-                let [func, utils] = await invoke_plugin('translate', translateServiceName);
-                func(sourceText.trim(), pluginInfo.language[sourceLanguage], pluginInfo.language[newTargetLanguage], {
-                    config: instanceConfig,
-                    detect: detectLanguage,
-                    setResult: (v) => {
-                        if (translateID[index] !== id) return;
-                        setResult(v);
-                        setHideOnce(false);
-                    },
-                    utils,
-                }).then(
+                const translation = invoke_plugin('translate', translateServiceName).then(([func, utils]) => {
+                    if (signal.aborted) return;
+                    return func(sourceText.trim(), pluginInfo.language[sourceLanguage], pluginInfo.language[newTargetLanguage], {
+                        config: instanceConfig,
+                        detect: detectLanguage,
+                        setResult: (v) => {
+                            if (signal.aborted) return;
+                            setResult(v);
+                            setHideOnce(false);
+                        },
+                        utils,
+                    });
+                });
+                translation.then(
                     (v) => {
+                        if (signal.aborted) return;
                         info(`[${currentTranslateServiceInstanceKey}]resolve:` + v);
-                        if (translateID[index] !== id) return;
                         setResult(typeof v === 'string' ? v.trim() : v);
                         setIsLoading(false);
                         if (v !== '') {
@@ -230,15 +245,10 @@ export default function TargetArea(props) {
                             }
                         }
                     },
-                    (e) => {
-                        info(`[${currentTranslateServiceInstanceKey}]reject:` + e);
-                        if (translateID[index] !== id) return;
-                        setError(e.toString());
-                        setIsLoading(false);
-                    }
+                    showError
                 );
             } else {
-                setError('Language not supported');
+                showError('Language not supported');
             }
         } else {
             const LanguageEnum = builtinServices[translateServiceName].Language;
@@ -255,16 +265,17 @@ export default function TargetArea(props) {
                     .translate(sourceText.trim(), LanguageEnum[sourceLanguage], LanguageEnum[newTargetLanguage], {
                         config: instanceConfig,
                         detect: detectLanguage,
+                        signal,
                         setResult: (v) => {
-                            if (translateID[index] !== id) return;
+                            if (signal.aborted) return;
                             setResult(v);
                             setHideOnce(false);
                         },
                     })
                     .then(
                         (v) => {
+                            if (signal.aborted) return;
                             info(`[${currentTranslateServiceInstanceKey}]resolve:` + v);
-                            if (translateID[index] !== id) return;
                             setResult(typeof v === 'string' ? v.trim() : v);
                             setIsLoading(false);
                             if (v !== '') {
@@ -303,15 +314,10 @@ export default function TargetArea(props) {
                                 }
                             }
                         },
-                        (e) => {
-                            info(`[${currentTranslateServiceInstanceKey}]reject:` + e);
-                            if (translateID[index] !== id) return;
-                            setError(e.toString());
-                            setIsLoading(false);
-                        }
+                        showError
                     );
             } else {
-                setError('Language not supported');
+                showError('Language not supported');
             }
         }
     };

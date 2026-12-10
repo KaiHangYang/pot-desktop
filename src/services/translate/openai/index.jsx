@@ -1,9 +1,11 @@
-import { fetch, Body } from '@tauri-apps/api/http';
+import { invoke } from '@tauri-apps/api/tauri';
+import { appWindow } from '@tauri-apps/api/window';
+import { v4 as uuidv4 } from 'uuid';
 import { Language } from './info';
 import { defaultRequestArguments } from './Config';
 
 export async function translate(text, from, to, options) {
-    const { config, setResult, detect } = options;
+    const { config, setResult, detect, signal } = options;
 
     const { service, model, apiKey, stream, requestArguments } = config;
     let { requestPath, promptList } = config;
@@ -66,39 +68,84 @@ export async function translate(text, from, to, options) {
     if (service === 'openai') {
         body['model'] = model;
     }
-    if (stream) {
-        const res = await window.fetch(apiUrl.href, {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify(body),
-        });
-        if (!res.ok) {
-            throw new Error(`HTTP ${res.status}\n${await res.text()}`);
+    return requestTranslation(apiUrl.href, headers, body, Boolean(stream), setResult, signal);
+}
+
+async function requestTranslation(url, headers, body, stream, setResult, signal) {
+    const requestId = uuidv4();
+    const event = `openai-translate-${requestId}`;
+    let ready = false;
+    let settled = false;
+    let cancelled = false;
+    let controller;
+    const responseBody = stream
+        ? new ReadableStream({
+              start(value) {
+                  controller = value;
+              },
+              cancel: cancelRequest,
+          })
+        : null;
+
+    function cancelRequest() {
+        cancelled = true;
+        if (ready && !settled) {
+            void appWindow.emit(`${event}-cancel`).catch(() => {});
         }
-        return readTranslationStream(res.body, setResult);
-    } else {
-        let res = await fetch(apiUrl.href, {
-            method: 'POST',
-            headers: headers,
-            body: Body.json(body),
-        });
-        if (res.ok) {
-            let result = res.data;
-            const { choices } = result;
-            let target = choices?.[0]?.message?.content?.trim();
-            if (target) {
-                if (target.startsWith('"')) {
-                    target = target.slice(1);
-                }
-                if (target.endsWith('"')) {
-                    target = target.slice(0, -1);
-                }
-                return target.trim();
-            }
-            throw JSON.stringify(result);
-        } else {
-            throw `Http Request Error\nHttp Status: ${res.status}\n${JSON.stringify(res.data)}`;
+    }
+    const abort = () => {
+        if (!cancelled && !settled) {
+            controller?.error(signal.reason);
+            cancelRequest();
         }
+    };
+
+    const unlisten = await appWindow.listen(event, ({ payload }) => {
+        if (payload === null) {
+            ready = true;
+            if (cancelled) cancelRequest();
+        } else if (!cancelled) {
+            controller?.enqueue(Uint8Array.from(payload));
+        }
+    });
+    if (signal?.aborted) {
+        void unlisten().catch(() => {});
+        throw signal.reason;
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+
+    const response = invoke('openai_translate_request', {
+        requestId,
+        url,
+        headers,
+        body: JSON.stringify(body),
+        stream,
+    }).finally(() => {
+        settled = true;
+        void unlisten().catch(() => {});
+    });
+
+    try {
+        if (responseBody) {
+            void response.then(
+                () => {
+                    if (!cancelled) controller.close();
+                },
+                (error) => {
+                    if (!cancelled) controller.error(error);
+                }
+            );
+            return await readTranslationStream(responseBody, setResult);
+        }
+        const result = JSON.parse(await response);
+        const target = result.choices?.[0]?.message?.content?.trim();
+        if (target) {
+            return target.replace(/^"|"$/g, '').trim();
+        }
+        throw JSON.stringify(result);
+    } finally {
+        signal?.removeEventListener('abort', abort);
+        if (!settled && !cancelled) cancelRequest();
     }
 }
 

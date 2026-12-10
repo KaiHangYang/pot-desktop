@@ -227,6 +227,74 @@ pub fn open_devtools(window: tauri::Window) {
 }
 
 #[tauri::command]
+pub async fn openai_translate_request(
+    window: tauri::Window,
+    request_id: String,
+    url: String,
+    headers: std::collections::HashMap<String, String>,
+    body: String,
+    stream: bool,
+) -> Result<Option<String>, String> {
+    use std::time::Duration;
+
+    let request_id = uuid::Uuid::parse_str(&request_id).map_err(|e| e.to_string())?;
+    let data_event = format!("openai-translate-{request_id}");
+    let cancel_event = format!("{data_event}-cancel");
+    let request_window = window.clone();
+    let chunk_event = data_event.clone();
+    let task = tauri::async_runtime::spawn(async move {
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(8))
+            .read_timeout(Duration::from_secs(90))
+            .build()
+            .map_err(translation_http_error)?;
+        let mut request = client.post(url).body(body);
+        for (key, value) in headers {
+            request = request.header(key, value);
+        }
+        let mut response = request.send().await.map_err(translation_http_error)?;
+        let status = response.status();
+        if !status.is_success() {
+            let details = response.text().await.map_err(translation_http_error)?;
+            return Err(format!("HTTP {}\n{}", status.as_u16(), details));
+        }
+        if !stream {
+            return response
+                .text()
+                .await
+                .map(Some)
+                .map_err(translation_http_error);
+        }
+        while let Some(bytes) = response.chunk().await.map_err(translation_http_error)? {
+            request_window
+                .emit(&chunk_event, bytes.to_vec())
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(None)
+    });
+
+    let abort_handle = task.inner().abort_handle();
+    let cancel_listener = window.listen(cancel_event, move |_| abort_handle.abort());
+    // A null payload acknowledges that the cancel listener is ready.
+    if window.emit(&data_event, ()).is_err() {
+        task.abort();
+    }
+    let result = task.await;
+    window.unlisten(cancel_listener);
+    result.map_err(|e| e.to_string())?
+}
+
+fn translation_http_error(error: reqwest::Error) -> String {
+    if error.is_timeout() {
+        "Translation API timed out.".into()
+    } else if error.is_connect() {
+        "Could not connect to the translation API.".into()
+    } else {
+        error.without_url().to_string()
+    }
+}
+
+#[tauri::command]
 pub async fn stream_fetch(
     window: tauri::Window,
     url: String,
