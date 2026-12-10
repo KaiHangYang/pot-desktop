@@ -1,7 +1,7 @@
 import { Card, CardBody, Button, Spinner } from '@nextui-org/react';
-import { writeFile, BaseDirectory } from '@tauri-apps/api/fs';
-import { atom, useAtom } from 'jotai';
-import React, { useEffect, useRef, useState } from 'react';
+import { BaseDirectory, createDir, writeBinaryFile } from '@tauri-apps/api/fs';
+import { useAtom } from 'jotai';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdFiberManualRecord } from 'react-icons/md';
 import { MdStop } from 'react-icons/md';
@@ -16,7 +16,26 @@ const MODES = {
     IDLE: 'idle',
     RECORDING: 'recording',
     RECORDED: 'recorded',
-    PROCESSING: 'processing',
+    IMPORTING: 'importing',
+};
+
+const audioMimeByExtension = {
+    aac: 'audio/aac',
+    aif: 'audio/aiff',
+    aiff: 'audio/aiff',
+    amr: 'audio/amr',
+    flac: 'audio/flac',
+    m4a: 'audio/mp4',
+    mp3: 'audio/mpeg',
+    mp4: 'video/mp4',
+    mpeg: 'video/mpeg',
+    mpga: 'audio/mpeg',
+    oga: 'audio/ogg',
+    ogg: 'audio/ogg',
+    opus: 'audio/ogg',
+    wav: 'audio/wav',
+    webm: 'audio/webm',
+    wma: 'audio/x-ms-wma',
 };
 
 function inferExt(mime, fallback = 'webm') {
@@ -46,10 +65,20 @@ function pickMime() {
     return 'audio/webm';
 }
 
+async function cacheAudio(blob, filename) {
+    const options = { dir: BaseDirectory.AppCache };
+    await createDir('asr', { ...options, recursive: true });
+    const path = `asr/${filename}`;
+    await writeBinaryFile(path, await blob.arrayBuffer(), options);
+    return path;
+}
+
 export default function AudioArea() {
     const [mode, setMode] = useState(MODES.IDLE);
     const [audioMeta, setAudioMeta] = useAtom(audioMetaAtom);
     const [elapsedMs, setElapsedMs] = useState(0);
+    const [dragging, setDragging] = useState(false);
+    const audioInputBusy = useRef(false);
     const mediaRecorderRef = useRef(null);
     const streamRef = useRef(null);
     const analyserRef = useRef(null);
@@ -75,18 +104,81 @@ export default function AudioArea() {
             if (rafRef.current) cancelAnimationFrame(rafRef.current);
             if (tickTimerRef.current) clearInterval(tickTimerRef.current);
             audioCtxRef.current?.close?.();
-            if (audioMeta?.url) URL.revokeObjectURL(audioMeta.url);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    async function persistBlob(blob, suggestedExt, mime) {
-        const ext = inferExt(mime, suggestedExt);
-        const filename = `pot_asr_${Date.now()}.${ext}`;
-        const buf = new Uint8Array(await blob.arrayBuffer());
-        await writeFile(filename, buf, { dir: BaseDirectory.AppCache });
-        return { path: filename, mime: mime || blob.type || `audio/${ext}`, filename };
-    }
+    const previewUrl = audioMeta?.url;
+    useEffect(() => {
+        return () => {
+            if (previewUrl) URL.revokeObjectURL(previewUrl);
+        };
+    }, [previewUrl]);
+
+    const importAudio = useCallback(
+        async (files) => {
+            if (audioInputBusy.current || !files.length) return;
+            if (files.length > 1) {
+                toast.error(t('asr.one_audio_file'));
+                return;
+            }
+
+            const file = files[0];
+            const extension = file.name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+            const extensionMime = Object.hasOwn(audioMimeByExtension, extension) ? audioMimeByExtension[extension] : '';
+            const mime = file.type.startsWith('audio/') ? file.type : extensionMime;
+            if (!mime) {
+                toast.error(t('asr.invalid_audio_file'));
+                return;
+            }
+            const cacheFilename = `pot_asr_upload_${Date.now()}.${extension || inferExt(mime)}`;
+
+            audioInputBusy.current = true;
+            setMode(MODES.IMPORTING);
+            try {
+                const blob = mime === file.type ? file : file.slice(0, file.size, mime);
+                const path = await cacheAudio(blob, cacheFilename);
+                const url = URL.createObjectURL(blob);
+                setAudioMeta({ path, mime, filename: file.name, blob, url });
+                setMode(MODES.RECORDED);
+            } catch (e) {
+                toast.error(String(e));
+                setMode(previewUrl ? MODES.RECORDED : MODES.IDLE);
+            } finally {
+                audioInputBusy.current = false;
+            }
+        },
+        [previewUrl, setAudioMeta, t]
+    );
+
+    useEffect(() => {
+        function handleDragOver(event) {
+            if (!event.dataTransfer?.types.includes('Files')) return;
+            event.preventDefault();
+            const available = !audioInputBusy.current;
+            event.dataTransfer.dropEffect = available ? 'copy' : 'none';
+            setDragging(available);
+        }
+
+        function handleDragLeave(event) {
+            if (!event.relatedTarget) setDragging(false);
+        }
+
+        function handleDrop(event) {
+            setDragging(false);
+            if (!event.dataTransfer?.types.includes('Files')) return;
+            event.preventDefault();
+            void importAudio(event.dataTransfer.files);
+        }
+
+        window.addEventListener('dragover', handleDragOver, true);
+        window.addEventListener('dragleave', handleDragLeave, true);
+        window.addEventListener('drop', handleDrop, true);
+        return () => {
+            window.removeEventListener('dragover', handleDragOver, true);
+            window.removeEventListener('dragleave', handleDragLeave, true);
+            window.removeEventListener('drop', handleDrop, true);
+        };
+    }, [importAudio]);
 
     function drawWave() {
         const canvas = canvasRef.current;
@@ -125,6 +217,9 @@ export default function AudioArea() {
     }
 
     async function startRecord() {
+        if (audioInputBusy.current) return;
+        audioInputBusy.current = true;
+        setDragging(false);
         try {
             if (!navigator.mediaDevices?.getUserMedia) {
                 throw new Error('NotSupported');
@@ -141,13 +236,16 @@ export default function AudioArea() {
             mr.onstop = async () => {
                 try {
                     const blob = new Blob(chunks, { type: mime });
+                    const filename = `pot_asr_${Date.now()}.${inferExt(mime)}`;
+                    const path = await cacheAudio(blob, filename);
                     const url = URL.createObjectURL(blob);
-                    const persisted = await persistBlob(blob, inferExt(mime), mime);
-                    setAudioMeta({ ...persisted, blob, url });
+                    setAudioMeta({ path, mime, filename, blob, url });
                     setMode(MODES.RECORDED);
                 } catch (e) {
                     toast.error(String(e), { style: toastStyle });
+                    setMode(MODES.IDLE);
                 } finally {
+                    audioInputBusy.current = false;
                     streamRef.current?.getTracks().forEach((tr) => tr.stop());
                     streamRef.current = null;
                     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -156,12 +254,6 @@ export default function AudioArea() {
                     audioCtxRef.current = null;
                 }
             };
-            mr.start();
-            startTsRef.current = Date.now();
-            setElapsedMs(0);
-            tickTimerRef.current = setInterval(() => {
-                setElapsedMs(Date.now() - startTsRef.current);
-            }, 100);
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             audioCtxRef.current = audioCtx;
             const src = audioCtx.createMediaStreamSource(stream);
@@ -169,9 +261,20 @@ export default function AudioArea() {
             analyser.fftSize = 1024;
             src.connect(analyser);
             analyserRef.current = analyser;
+            mr.start();
+            startTsRef.current = Date.now();
+            setElapsedMs(0);
+            tickTimerRef.current = setInterval(() => {
+                setElapsedMs(Date.now() - startTsRef.current);
+            }, 100);
             drawWave();
             setMode(MODES.RECORDING);
         } catch (e) {
+            audioInputBusy.current = false;
+            streamRef.current?.getTracks().forEach((tr) => tr.stop());
+            streamRef.current = null;
+            void audioCtxRef.current?.close();
+            audioCtxRef.current = null;
             const msg = String(e?.message || e);
             toast.error(
                 msg.includes('Permission') || msg.includes('NotAllowed')
@@ -196,30 +299,11 @@ export default function AudioArea() {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'audio/*';
-        input.onchange = async () => {
-            try {
-                const file = input.files?.[0];
-                if (!file) return;
-                const ext = inferExt(
-                    '',
-                    (file.name.split('.').pop() || '').toLowerCase()
-                );
-                const mime = file.type || `audio/${ext}`;
-                const buf = new Uint8Array(await file.arrayBuffer());
-                const filename = `pot_asr_upload_${Date.now()}.${ext}`;
-                await writeFile(filename, buf, { dir: BaseDirectory.AppCache });
-                const url = URL.createObjectURL(file);
-                setAudioMeta({ path: filename, mime, filename: file.name, blob: file, url });
-                setMode(MODES.RECORDED);
-            } catch (e) {
-                toast.error(String(e), { style: toastStyle });
-            }
-        };
+        input.onchange = () => importAudio(input.files);
         input.click();
     }
 
     function reset() {
-        if (audioMeta?.url) URL.revokeObjectURL(audioMeta.url);
         setAudioMeta(null);
         setMode(MODES.IDLE);
         setElapsedMs(0);
@@ -235,10 +319,10 @@ export default function AudioArea() {
     return (
         <Card
             shadow='none'
-            className='bg-content1 h-full ml-[12px] mr-[6px]'
+            className={`bg-content1 h-full ml-[12px] mr-[6px] ${dragging ? 'ring-2 ring-inset ring-primary' : ''}`}
             radius='10'
         >
-            <Toaster />
+            <Toaster toastOptions={{ style: toastStyle }} />
             <CardBody className='bg-content1 h-full p-[12px] flex flex-col gap-3 overflow-hidden'>
                 {mode === MODES.IDLE && (
                     <div className='flex flex-col items-center justify-center gap-4 h-full'>
@@ -305,13 +389,13 @@ export default function AudioArea() {
                     </div>
                 )}
 
-                {mode === MODES.PROCESSING && (
+                {mode === MODES.IMPORTING && (
                     <div className='flex flex-col items-center justify-center gap-3 h-full'>
                         <Spinner
                             size='lg'
                             color='primary'
                         />
-                        <p>{t('asr.processing')}</p>
+                        <p>{t('asr.importing')}</p>
                     </div>
                 )}
             </CardBody>

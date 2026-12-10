@@ -90,8 +90,7 @@
                     "ocr_recognize": "文字识别",
                     "ocr_translate": "截图翻译"
                 },
-                "reset_webview": "重置 WebView2",
-                "clear_cache": "清除缓存并重启"
+                "reset_webview": "重置 WebView2"
             },
             "translate": {
                 "label": "翻译设置",
@@ -492,8 +491,10 @@
             "start": "开始录音",
             "stop": "停止录音",
             "upload": "上传文件",
-            "upload_hint": "支持任意音频格式",
-            "processing": "正在识别…",
+            "upload_hint": "也可以将音频文件拖入窗口",
+            "one_audio_file": "每次只能导入一个音频文件",
+            "invalid_audio_file": "请选择音频文件",
+            "importing": "正在导入音频…",
             "permission_denied": "无法访问麦克风，请检查系统权限设置",
             "copy_text": "复制文本"
         }

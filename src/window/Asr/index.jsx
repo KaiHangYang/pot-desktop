@@ -94,16 +94,6 @@ export default function Asr() {
     }, []);
 
     useEffect(() => {
-        const unlistenPromise = listen('new_audio', () => {
-            appWindow.show();
-            appWindow.setFocus();
-        });
-        return () => {
-            unlistenPromise.then((f) => f());
-        };
-    }, []);
-
-    useEffect(() => {
         if (closeOnBlur !== null && !closeOnBlur) {
             unlistenBlur();
         }

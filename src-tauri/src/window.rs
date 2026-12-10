@@ -91,6 +91,10 @@ fn build_window(label: &str, title: &str) -> (Window, bool) {
             .title(title)
             .visible(false);
 
+            if label == "asr" {
+                builder = builder.disable_file_drop_handler();
+            }
+
             #[cfg(target_os = "macos")]
             {
                 builder = builder
@@ -315,6 +319,10 @@ pub fn recognize_window() {
 pub fn asr_window() {
     let (window, exists) = build_window("asr", "Asr");
     if exists {
+        if window.is_minimized().unwrap() {
+            window.unminimize().unwrap();
+        }
+        window.show().unwrap();
         window.set_focus().unwrap();
         return;
     }
@@ -341,8 +349,8 @@ pub fn asr_window() {
         ))
         .unwrap();
     window.center().unwrap();
+    window.show().unwrap();
     window.set_focus().unwrap();
-    window.emit("new_audio", "").unwrap();
 }
 
 pub fn asr_record() {

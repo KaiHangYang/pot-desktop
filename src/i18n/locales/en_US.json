@@ -90,8 +90,7 @@
                     "ocr_recognize": "Text Recognition",
                     "ocr_translate": "Screenshot Translation"
                 },
-                "reset_webview": "Reset WebView2",
-                "clear_cache": "Clear Cache & Restart"
+                "reset_webview": "Reset WebView2"
             },
             "translate": {
                 "label": "Translate",
@@ -492,8 +491,10 @@
             "start": "Start Recording",
             "stop": "Stop Recording",
             "upload": "Upload File",
-            "upload_hint": "Any audio format supported",
-            "processing": "Recognizing…",
+            "upload_hint": "You can also drop an audio file into this window",
+            "one_audio_file": "Import one audio file at a time",
+            "invalid_audio_file": "Choose an audio file",
+            "importing": "Importing audio…",
             "permission_denied": "Cannot access microphone, check system permissions",
             "copy_text": "Copy Text"
         }

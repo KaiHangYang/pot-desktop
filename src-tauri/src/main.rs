@@ -42,19 +42,6 @@ pub static APP: OnceCell<tauri::AppHandle> = OnceCell::new();
 // Text to be translated
 pub struct StringWrapper(pub Mutex<String>);
 
-#[tauri::command]
-fn clear_webview_cache(app: tauri::AppHandle) {
-    match utils::set_clear_cache_flag() {
-        Ok(_) => {
-            info!("Clear cache flag set, restarting...");
-            app.restart();
-        }
-        Err(e) => {
-            log::error!("Failed to set clear cache flag: {}", e);
-        }
-    }
-}
-
 fn main() {
     // Check and clear cache before Tauri builder starts
     utils::check_and_clear_cache();
@@ -92,6 +79,9 @@ fn main() {
             }
             // Global AppHandle
             APP.get_or_init(|| app.handle());
+            if let Some(cache_dir) = app.path_resolver().app_cache_dir() {
+                utils::start_asr_cache_cleanup(cache_dir);
+            }
             // Init Config
             info!("Init Config Store");
             init_config(app);
@@ -165,7 +155,6 @@ fn main() {
             install_plugin,
             font_list,
             aliyun,
-            clear_webview_cache,
             stream_fetch,
             openai_translate_request
         ])

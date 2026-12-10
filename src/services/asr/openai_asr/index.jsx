@@ -33,6 +33,8 @@ export async function recognize(audioMeta, language, options = {}) {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${apiKey}`,
+            // Tauri's Body.form defaults to URL encoding without this header.
+            'Content-Type': 'multipart/form-data',
         },
         body: Body.form(form),
     });
