@@ -257,6 +257,7 @@ fn tts_window() -> Window {
         return window;
     }
     window.set_skip_taskbar(true).unwrap();
+    window.set_always_on_top(true).unwrap();
 
     let width: i64 = 360;
     let height: i64 = 156;

@@ -39,7 +39,7 @@ export default function Tts() {
     const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts']);
     const [deleteNewline] = useConfig('translate_delete_newline', false);
 
-    const [pined, setPined] = useState(false);
+    const [pined, setPined] = useState(true);
     const [expanded, setExpanded] = useState(false);
     const [text, setText] = useState('');
     const [lang, setLang] = useState('');
@@ -61,6 +61,7 @@ export default function Tts() {
     const isPlayingBufferRef = useRef(false);
 
     useEffect(() => {
+        void appWindow.setAlwaysOnTop(true);
         return () => {
             stopAudio();
         };
