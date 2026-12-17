@@ -2,6 +2,7 @@ use crate::config::get;
 use crate::config::StoreWrapper;
 use crate::error::Error;
 use crate::StringWrapper;
+use crate::TtsStringWrapper;
 use crate::APP;
 use log::{error, info};
 use serde_json::{json, Value};
@@ -11,6 +12,18 @@ use tauri::Manager;
 #[tauri::command]
 pub fn get_text(state: tauri::State<StringWrapper>) -> String {
     return state.0.lock().unwrap().to_string();
+}
+
+#[tauri::command]
+pub fn get_tts_text(state: tauri::State<TtsStringWrapper>) -> String {
+    return state.0.lock().unwrap().to_string();
+}
+
+#[tauri::command]
+pub async fn open_translate_with_text(text: String) {
+    std::thread::spawn(move || {
+        crate::window::text_translate(text);
+    });
 }
 
 #[tauri::command]

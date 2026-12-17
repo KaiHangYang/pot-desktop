@@ -1,5 +1,7 @@
 use crate::config::{get, set};
-use crate::window::{asr_record, input_translate, ocr_recognize, ocr_translate, selection_translate};
+use crate::window::{
+    asr_record, input_translate, ocr_recognize, ocr_translate, selection_translate, selection_tts,
+};
 use crate::APP;
 use log::{info, warn};
 use tauri::{AppHandle, GlobalShortcutManager};
@@ -49,6 +51,9 @@ pub fn register_shortcut(shortcut: &str) -> Result<(), String> {
             selection_translate,
             "",
         )?,
+        "hotkey_selection_tts" => {
+            register(app_handle, "hotkey_selection_tts", selection_tts, "")?
+        }
         "hotkey_input_translate" => {
             register(app_handle, "hotkey_input_translate", input_translate, "")?
         }
@@ -62,6 +67,7 @@ pub fn register_shortcut(shortcut: &str) -> Result<(), String> {
                 selection_translate,
                 "",
             )?;
+            register(app_handle, "hotkey_selection_tts", selection_tts, "")?;
             register(app_handle, "hotkey_input_translate", input_translate, "")?;
             register(app_handle, "hotkey_ocr_recognize", ocr_recognize, "")?;
             register(app_handle, "hotkey_ocr_translate", ocr_translate, "")?;
@@ -80,6 +86,12 @@ pub fn register_shortcut_by_frontend(name: &str, shortcut: &str) -> Result<(), S
             app_handle,
             "hotkey_selection_translate",
             selection_translate,
+            shortcut,
+        )?,
+        "hotkey_selection_tts" => register(
+            app_handle,
+            "hotkey_selection_tts",
+            selection_tts,
             shortcut,
         )?,
         "hotkey_input_translate" => register(

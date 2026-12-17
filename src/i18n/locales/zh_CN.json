@@ -149,6 +149,7 @@
                 "label": "热键设置",
                 "title": "热键设置",
                 "selection_translate": "划词翻译",
+                "selection_tts": "划词朗读",
                 "input_translate": "输入翻译",
                 "ocr_recognize": "文字识别",
                 "ocr_translate": "截图翻译",
@@ -497,6 +498,17 @@
             "importing": "正在导入音频…",
             "permission_denied": "无法访问麦克风，请检查系统权限设置",
             "copy_text": "复制文本"
+        },
+        "tts": {
+            "loading": "请求语音中…",
+            "playing": "正在朗读",
+            "paused": "已暂停",
+            "ended": "朗读完成",
+            "error": "朗读失败",
+            "ready": "准备就绪",
+            "empty_text": "未检测到选中文本",
+            "speed": "切换倍速",
+            "translate": "翻译此文本"
         }
     }
 }

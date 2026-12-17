@@ -41,6 +41,8 @@ pub static APP: OnceCell<tauri::AppHandle> = OnceCell::new();
 
 // Text to be translated
 pub struct StringWrapper(pub Mutex<String>);
+// Text to be spoken by TTS window
+pub struct TtsStringWrapper(pub Mutex<String>);
 
 fn main() {
     // Check and clear cache before Tauri builder starts
@@ -92,6 +94,7 @@ fn main() {
                 config_window();
             }
             app.manage(StringWrapper(Mutex::new("".to_string())));
+            app.manage(TtsStringWrapper(Mutex::new("".to_string())));
             // Update Tray Menu
             update_tray(app.app_handle(), "".to_string(), "".to_string());
             // Start http server
@@ -137,6 +140,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             reload_store,
             get_text,
+            get_tts_text,
+            open_translate_with_text,
             cut_image,
             get_base64,
             copy_img,

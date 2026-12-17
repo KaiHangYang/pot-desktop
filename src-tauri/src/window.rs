@@ -3,6 +3,7 @@ use std::fs;
 use crate::config::get;
 use crate::config::set;
 use crate::StringWrapper;
+use crate::TtsStringWrapper;
 use crate::APP;
 use dirs::cache_dir;
 use log::{info, warn};
@@ -240,6 +241,75 @@ pub fn selection_translate() {
 
     let window = translate_window();
     window.emit("new_text", text).unwrap();
+}
+
+fn tts_window() -> Window {
+    use mouse_position::mouse_position::{Mouse, Position};
+    let mut mouse_position = match Mouse::get_mouse_position() {
+        Mouse::Position { x, y } => Position { x, y },
+        Mouse::Error => {
+            warn!("Mouse position not found, using (0, 0) as default");
+            Position { x: 0, y: 0 }
+        }
+    };
+    let (window, exists) = build_window("tts", "TTS");
+    if exists {
+        return window;
+    }
+    window.set_skip_taskbar(true).unwrap();
+
+    let width: i64 = 360;
+    let height: i64 = 156;
+
+    let monitor = window.current_monitor().unwrap().unwrap();
+    let dpi = monitor.scale_factor();
+
+    window
+        .set_size(tauri::PhysicalSize::new(
+            (width as f64) * dpi,
+            (height as f64) * dpi,
+        ))
+        .unwrap();
+
+    let monitor_size = monitor.size();
+    let monitor_size_width = monitor_size.width as f64;
+    let monitor_size_height = monitor_size.height as f64;
+    let monitor_position = monitor.position();
+    let monitor_position_x = monitor_position.x as f64;
+    let monitor_position_y = monitor_position.y as f64;
+
+    if mouse_position.x as f64 + width as f64 * dpi > monitor_position_x + monitor_size_width {
+        mouse_position.x -= (width as f64 * dpi) as i32;
+        if (mouse_position.x as f64) < monitor_position_x {
+            mouse_position.x = monitor_position_x as i32;
+        }
+    }
+    if mouse_position.y as f64 + height as f64 * dpi > monitor_position_y + monitor_size_height {
+        mouse_position.y -= (height as f64 * dpi) as i32;
+        if (mouse_position.y as f64) < monitor_position_y {
+            mouse_position.y = monitor_position_y as i32;
+        }
+    }
+
+    window
+        .set_position(tauri::PhysicalPosition::new(
+            mouse_position.x,
+            mouse_position.y,
+        ))
+        .unwrap();
+
+    window
+}
+
+pub fn selection_tts() {
+    use selection::get_text;
+    let text = get_text();
+    let app_handle = APP.get().unwrap();
+    let state: tauri::State<TtsStringWrapper> = app_handle.state();
+    state.0.lock().unwrap().replace_range(.., &text);
+
+    let window = tts_window();
+    window.emit("new_tts_text", text).unwrap();
 }
 
 pub fn input_translate() {

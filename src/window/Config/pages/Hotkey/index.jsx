@@ -47,6 +47,7 @@ const keyMap = {
 
 export default function Hotkey() {
     const [selectionTranslate, setSelectionTranslate] = useConfig('hotkey_selection_translate', '');
+    const [selectionTts, setSelectionTts] = useConfig('hotkey_selection_tts', '');
     const [inputTranslate, setInputTranslate] = useConfig('hotkey_input_translate', '');
     const [ocrRecognize, setOcrRecognize] = useConfig('hotkey_ocr_recognize', '');
     const [ocrTranslate, setOcrTranslate] = useConfig('hotkey_ocr_translate', '');
@@ -141,6 +142,37 @@ export default function Hotkey() {
                                     className={`${selectionTranslate === '' && 'hidden'}`}
                                     onPress={() => {
                                         registerHandler('hotkey_selection_translate', selectionTranslate);
+                                    }}
+                                >
+                                    {t('common.ok')}
+                                </Button>
+                            }
+                        />
+                    )}
+                </div>
+                <div className='config-item'>
+                    <h3 className='my-auto'>{t('config.hotkey.selection_tts')}</h3>
+                    {selectionTts !== null && (
+                        <Input
+                            type='hotkey'
+                            variant='bordered'
+                            value={selectionTts}
+                            label={t('config.hotkey.set_hotkey')}
+                            className='max-w-[50%]'
+                            onKeyDown={(e) => {
+                                keyDown(e, setSelectionTts);
+                            }}
+                            onFocus={() => {
+                                unregister(selectionTts);
+                                setSelectionTts('');
+                            }}
+                            endContent={
+                                <Button
+                                    size='sm'
+                                    variant='flat'
+                                    className={`${selectionTts === '' && 'hidden'}`}
+                                    onPress={() => {
+                                        registerHandler('hotkey_selection_tts', selectionTts);
                                     }}
                                 >
                                     {t('common.ok')}

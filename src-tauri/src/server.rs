@@ -38,6 +38,7 @@ fn http_handle(request: Request) {
         "/config" => handle_config(request),
         "/translate" => handle_translate(request),
         "/selection_translate" => handle_selection_translate(request),
+        "/selection_tts" => handle_selection_tts(request),
         "/input_translate" => handle_input_translate(request),
         "/ocr_recognize" => handle_ocr_recognize(request),
         "/ocr_translate" => handle_ocr_translate(request),
@@ -69,6 +70,11 @@ fn handle_translate(mut request: Request) {
 
 fn handle_selection_translate(request: Request) {
     selection_translate();
+    response_ok(request);
+}
+
+fn handle_selection_tts(request: Request) {
+    selection_tts();
     response_ok(request);
 }
 

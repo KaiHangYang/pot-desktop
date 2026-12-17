@@ -149,6 +149,7 @@
                 "label": "Hotkey",
                 "title": "Hotkey Settings",
                 "selection_translate": "Selection Translation",
+                "selection_tts": "Selection TTS",
                 "input_translate": "Text Translation",
                 "ocr_recognize": "Text Recognition",
                 "ocr_translate": "Screenshot Translation",
@@ -497,6 +498,17 @@
             "importing": "Importing audio…",
             "permission_denied": "Cannot access microphone, check system permissions",
             "copy_text": "Copy Text"
+        },
+        "tts": {
+            "loading": "Generating audio…",
+            "playing": "Speaking",
+            "paused": "Paused",
+            "ended": "Finished",
+            "error": "Playback failed",
+            "ready": "Ready",
+            "empty_text": "No selected text detected",
+            "speed": "Playback Speed",
+            "translate": "Translate this text"
         }
     }
 }

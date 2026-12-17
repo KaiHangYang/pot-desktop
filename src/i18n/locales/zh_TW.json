@@ -149,6 +149,7 @@
                 "label": "快速鍵設定",
                 "title": "快速鍵設定",
                 "selection_translate": "選取翻譯",
+                "selection_tts": "選取朗讀",
                 "input_translate": "輸入翻譯",
                 "ocr_recognize": "文字辨識",
                 "ocr_translate": "截圖翻譯",
@@ -472,6 +473,17 @@
             "copy_text": "複製",
             "delete_newline": "刪除換行",
             "delete_space": "刪除空格"
+        },
+        "tts": {
+            "loading": "請求語音中…",
+            "playing": "正在朗讀",
+            "paused": "已暫停",
+            "ended": "朗讀完成",
+            "error": "朗讀失敗",
+            "ready": "準備就緒",
+            "empty_text": "未偵測到選取文字",
+            "speed": "切換倍速",
+            "translate": "翻譯此文字"
         }
     }
 }

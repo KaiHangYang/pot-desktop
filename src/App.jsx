@@ -13,6 +13,7 @@ import Updater from './window/Updater';
 import { store } from './utils/store';
 import Config from './window/Config';
 import Asr from './window/Asr';
+import Tts from './window/Tts';
 import { useConfig } from './hooks';
 import './style.css';
 import './i18n';
@@ -23,6 +24,7 @@ const windowMap = {
     recognize: <Recognize />,
     config: <Config />,
     asr: <Asr />,
+    tts: <Tts />,
     updater: <Updater />,
 };
 
