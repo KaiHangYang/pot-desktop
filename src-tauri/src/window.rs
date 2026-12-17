@@ -95,6 +95,9 @@ fn build_window(label: &str, title: &str) -> (Window, bool) {
             if label == "asr" {
                 builder = builder.disable_file_drop_handler();
             }
+            if label == "tts" {
+                builder = builder.always_on_top(true);
+            }
 
             #[cfg(target_os = "macos")]
             {

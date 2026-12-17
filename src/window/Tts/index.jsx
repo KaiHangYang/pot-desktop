@@ -53,6 +53,7 @@ export default function Tts() {
 
     const requestIdRef = useRef(0);
     const lastSpokenVersionRef = useRef(0);
+    const pinedRef = useRef(true);
     const speedRef = useRef(1.0);
     const audioContextRef = useRef(null);
     const bufferSourceRef = useRef(null);
@@ -376,7 +377,7 @@ export default function Tts() {
 
     const handleIncomingText = useCallback(
         (rawText) => {
-            void appWindow.show();
+            void appWindow.show().then(() => appWindow.setAlwaysOnTop(pinedRef.current));
             void appWindow.setFocus();
             let formatted = (rawText || '').trim();
             if (deleteNewline && formatted) {
@@ -391,7 +392,7 @@ export default function Tts() {
 
     // Show window immediately & listen for text updates
     useEffect(() => {
-        void appWindow.show();
+        void appWindow.show().then(() => appWindow.setAlwaysOnTop(pinedRef.current));
         void appWindow.setFocus();
 
         let unlistenNewText = null;
@@ -587,8 +588,10 @@ export default function Tts() {
                         disableAnimation
                         className='h-7 w-7 min-w-7 bg-transparent'
                         onPress={() => {
-                            void appWindow.setAlwaysOnTop(!pined);
-                            setPined(!pined);
+                            const next = !pined;
+                            pinedRef.current = next;
+                            void appWindow.setAlwaysOnTop(next);
+                            setPined(next);
                         }}
                     >
                         <BsPinFill className={`text-[16px] ${pined ? 'text-primary' : 'text-default-400'}`} />
