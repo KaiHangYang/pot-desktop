@@ -45,12 +45,12 @@ jobs:
             - name: Install frontend dependencies
               run: pnpm install
 
-            - name: Build DEB package
-              run: pnpm tauri build -b deb
+            - name: Build AppImage package
+              run: pnpm tauri build -b appimage
 
-            - name: Upload DEB Artifact
+            - name: Upload AppImage Artifact
               uses: actions/upload-artifact@v4
               with:
-                  name: linux_arm64_deb
-                  path: src-tauri/target/release/bundle/deb/*.deb
+                  name: linux_arm64_appimage
+                  path: src-tauri/target/release/bundle/appimage/*.AppImage
                   if-no-files-found: error
