@@ -1,0 +1,24 @@
+name: Build Linux ARM64
+
+on:
+    workflow_dispatch:
+
+jobs:
+    build-linux-arm64:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            - name: Build for Linux ARM64
+              uses: ./.github/actions/build-for-linux
+              with:
+                  target: aarch64-unknown-linux-gnu
+                  toolchain: stable-aarch64-unknown-linux-gnu
+
+            - name: Upload DEB Artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: linux_aarch64-unknown-linux-gnu_deb
+                  path: src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb
+                  if-no-files-found: error
