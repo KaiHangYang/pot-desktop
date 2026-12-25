@@ -5,7 +5,7 @@ on:
 
 jobs:
     build-linux-arm64:
-        runs-on: ubuntu-22.04-arm
+        runs-on: ubuntu-24.04-arm
         steps:
             - name: Checkout
               uses: actions/checkout@v4
@@ -20,8 +20,8 @@ jobs:
               with:
                   version: 10
 
-            - name: Install Rust 1.88.0
-              uses: dtolnay/rust-toolchain@1.88.0
+            - name: Install Rust stable
+              uses: dtolnay/rust-toolchain@stable
 
             - name: Install Linux dependencies
               run: |
@@ -33,10 +33,9 @@ jobs:
                       file \
                       libssl-dev \
                       libgtk-3-dev \
-                      libwebkit2gtk-4.0-dev \
+                      libwebkit2gtk-4.1-dev \
                       libayatana-appindicator3-dev \
                       librsvg2-dev \
-                      patchelf \
                       libxdo-dev \
                       libxcb1 \
                       libxrandr2 \
@@ -45,12 +44,12 @@ jobs:
             - name: Install frontend dependencies
               run: pnpm install
 
-            - name: Build AppImage package
-              run: pnpm tauri build -b appimage
+            - name: Build DEB package
+              run: pnpm tauri build -b deb
 
-            - name: Upload AppImage Artifact
+            - name: Upload DEB Artifact
               uses: actions/upload-artifact@v4
               with:
-                  name: linux_arm64_appimage
-                  path: src-tauri/target/release/bundle/appimage/*.AppImage
+                  name: linux_arm64_deb
+                  path: src-tauri/target/release/bundle/deb/*.deb
                   if-no-files-found: error

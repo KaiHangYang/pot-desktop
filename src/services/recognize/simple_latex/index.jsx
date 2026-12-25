@@ -1,5 +1,5 @@
-import { readBinaryFile, BaseDirectory } from '@tauri-apps/api/fs';
-import { fetch, Body } from '@tauri-apps/api/http';
+import { readBinaryFile, BaseDirectory } from '../../../utils/tauri_fs';
+import { fetch, Body } from '../../../utils/tauri_http';
 
 export async function recognize(base64, language, options = {}) {
     const { config } = options;

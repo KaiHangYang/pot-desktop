@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/tauri';
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { fetch, Body } from '@tauri-apps/api/http';
+import { fetch, Body } from '../../../utils/tauri_http';
 
 export async function streamFetch(url, options = {}) {
     const eventName = await invoke("stream_fetch", {

@@ -1,5 +1,5 @@
-import { fetch, Body } from '@tauri-apps/api/http';
-import { readBinaryFile, BaseDirectory } from '@tauri-apps/api/fs';
+import { fetch, Body } from '../../../utils/tauri_http';
+import { readBinaryFile, BaseDirectory } from '../../../utils/tauri_fs';
 
 export async function recognize(audioMeta, language, options = {}) {
     const { config } = options;

@@ -1,5 +1,6 @@
-import { invoke } from '@tauri-apps/api/tauri';
-import { appWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+const appWindow = getCurrentWindow();
 import { v4 as uuidv4 } from 'uuid';
 import { Language } from './info';
 import { defaultRequestArguments } from './Config';

@@ -8,10 +8,11 @@ import {
     Spinner,
     Tooltip,
 } from '@nextui-org/react';
-import { appWindow, LogicalSize } from '@tauri-apps/api/window';
-import { BaseDirectory, exists, readDir, readTextFile } from '@tauri-apps/api/fs';
+import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window';
+const appWindow = getCurrentWindow();
+import { BaseDirectory, exists, readDir, readTextFile } from '../../utils/tauri_fs';
 import { listen } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/tauri';
+import { invoke } from '@tauri-apps/api/core';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AiFillCloseCircle } from 'react-icons/ai';

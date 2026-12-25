@@ -1,5 +1,5 @@
 import { Card, CardBody, Button, Spinner } from '@nextui-org/react';
-import { BaseDirectory, createDir, writeBinaryFile } from '@tauri-apps/api/fs';
+import { BaseDirectory, createDir, writeBinaryFile } from '../../../utils/tauri_fs';
 import { useAtom } from 'jotai';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

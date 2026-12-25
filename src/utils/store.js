@@ -1,14 +1,42 @@
-import { Store } from 'tauri-plugin-store-api';
+import { Store } from '@tauri-apps/plugin-store';
 import { appConfigDir, join } from '@tauri-apps/api/path';
-import { watch } from 'tauri-plugin-fs-watch-api';
-import { invoke } from '@tauri-apps/api';
+import { watch } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
 
-export let store = new Store();
+let innerStore = null;
+
+export const store = {
+    async get(key) {
+        if (!innerStore) return null;
+        const val = await innerStore.get(key);
+        return val === undefined ? null : val;
+    },
+    async set(key, value) {
+        if (!innerStore) return;
+        await innerStore.set(key, value);
+    },
+    async save() {
+        if (!innerStore) return;
+        await innerStore.save();
+    },
+    async load() {
+        if (!innerStore) return;
+        await innerStore.reload();
+    },
+    async has(key) {
+        if (!innerStore) return false;
+        return await innerStore.has(key);
+    },
+    async delete(key) {
+        if (!innerStore) return false;
+        return await innerStore.delete(key);
+    },
+};
 
 export async function initStore() {
     const appConfigDirPath = await appConfigDir();
     const appConfigPath = await join(appConfigDirPath, 'config.json');
-    store = new Store(appConfigPath);
+    innerStore = await Store.load(appConfigPath);
     const _ = await watch(appConfigPath, async () => {
         await store.load();
         await invoke('reload_store');

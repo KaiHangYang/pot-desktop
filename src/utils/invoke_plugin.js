@@ -1,9 +1,9 @@
 import { appCacheDir, appConfigDir, join } from "@tauri-apps/api/path";
 import { listen } from "@tauri-apps/api/event";
-import { readBinaryFile, readTextFile } from "@tauri-apps/api/fs";
-import { invoke } from "@tauri-apps/api/tauri";
-import Database from "tauri-plugin-sql-api";
-import { http } from "@tauri-apps/api";
+import { readBinaryFile, readTextFile } from "./tauri_fs";
+import { invoke } from "@tauri-apps/api/core";
+import Database from "@tauri-apps/plugin-sql";
+import { http } from "./tauri_http";
 import CryptoJS from "crypto-js";
 import { osType } from "./env";
 
