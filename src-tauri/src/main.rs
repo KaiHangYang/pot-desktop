@@ -168,6 +168,8 @@ fn main() {
             run_binary,
             open_devtools,
             register_shortcut_by_frontend,
+            unregister_shortcut_by_frontend,
+            is_shortcut_registered,
             update_tray,
             updater_window,
             screenshot,

@@ -1,4 +1,3 @@
-import { unregister, isRegistered } from '@tauri-apps/plugin-global-shortcut';
 import toast, { Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { CardBody } from '@nextui-org/react';
@@ -95,8 +94,15 @@ export default function Hotkey() {
         }
     }
 
+    function unregisterHandler(name, key) {
+        invoke('unregister_shortcut_by_frontend', {
+            name: name,
+            shortcut: key || '',
+        }).catch(() => {});
+    }
+
     function registerHandler(name, key) {
-        isRegistered(key).then((res) => {
+        invoke('is_shortcut_registered', { shortcut: key }).then((res) => {
             if (res) {
                 toast.error(t('config.hotkey.is_register'), { style: toastStyle });
             } else {
@@ -132,7 +138,7 @@ export default function Hotkey() {
                                 keyDown(e, setSelectionTranslate);
                             }}
                             onFocus={() => {
-                                unregister(selectionTranslate);
+                                unregisterHandler('hotkey_selection_translate', selectionTranslate);
                                 setSelectionTranslate('');
                             }}
                             endContent={
@@ -163,7 +169,7 @@ export default function Hotkey() {
                                 keyDown(e, setSelectionTts);
                             }}
                             onFocus={() => {
-                                unregister(selectionTts);
+                                unregisterHandler('hotkey_selection_tts', selectionTts);
                                 setSelectionTts('');
                             }}
                             endContent={
@@ -194,7 +200,7 @@ export default function Hotkey() {
                                 keyDown(e, setInputTranslate);
                             }}
                             onFocus={() => {
-                                unregister(inputTranslate);
+                                unregisterHandler('hotkey_input_translate', inputTranslate);
                                 setInputTranslate('');
                             }}
                             endContent={
@@ -225,7 +231,7 @@ export default function Hotkey() {
                                 keyDown(e, setOcrRecognize);
                             }}
                             onFocus={() => {
-                                unregister(ocrRecognize);
+                                unregisterHandler('hotkey_ocr_recognize', ocrRecognize);
                                 setOcrRecognize('');
                             }}
                             endContent={
@@ -256,7 +262,7 @@ export default function Hotkey() {
                                 keyDown(e, setOcrTranslate);
                             }}
                             onFocus={() => {
-                                unregister(ocrTranslate);
+                                unregisterHandler('hotkey_ocr_translate', ocrTranslate);
                                 setOcrTranslate('');
                             }}
                             endContent={
@@ -287,7 +293,7 @@ export default function Hotkey() {
                                 keyDown(e, setAsr);
                             }}
                             onFocus={() => {
-                                unregister(asr);
+                                unregisterHandler('hotkey_asr', asr);
                                 setAsr('');
                             }}
                             endContent={

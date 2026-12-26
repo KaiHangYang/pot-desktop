@@ -1,4 +1,4 @@
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use std::fs;
 
 use crate::config::get;
@@ -6,7 +6,7 @@ use crate::config::set;
 use crate::StringWrapper;
 use crate::TtsStringWrapper;
 use crate::APP;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 use dirs::cache_dir;
 use log::{info, warn};
 use tauri::{Emitter, Listener, Manager, Monitor, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -449,6 +449,43 @@ fn screenshot_window() -> WebviewWindow {
     window
 }
 
+#[cfg(target_os = "linux")]
+fn try_wayland_native_screenshot() -> Option<bool> {
+    let is_wayland = std::env::var("XDG_SESSION_TYPE")
+        .map(|v| v.eq_ignore_ascii_case("wayland"))
+        .unwrap_or(false)
+        || std::env::var("WAYLAND_DISPLAY")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false);
+    if !is_wayland {
+        return None;
+    }
+
+    let app_handle = APP.get().unwrap();
+    let mut app_cache_dir_path = cache_dir().expect("Get Cache Dir Failed");
+    app_cache_dir_path.push(&app_handle.config().identifier);
+    if !app_cache_dir_path.exists() {
+        fs::create_dir_all(&app_cache_dir_path).expect("Create Cache Dir Failed");
+    }
+    app_cache_dir_path.push("pot_screenshot_cut.png");
+    let _ = fs::remove_file(&app_cache_dir_path);
+
+    let path = app_cache_dir_path.to_string_lossy().to_string();
+    if let Ok(output) = std::process::Command::new("gnome-screenshot")
+        .args(["-a", "-f", &path])
+        .output()
+    {
+        return Some(output.status.success() && app_cache_dir_path.exists());
+    }
+    if let Ok(output) = std::process::Command::new("flameshot")
+        .args(["gui", "-p", &path])
+        .output()
+    {
+        return Some(output.status.success() && app_cache_dir_path.exists());
+    }
+    None
+}
+
 pub fn ocr_recognize() {
     #[cfg(target_os = "macos")]
     {
@@ -474,6 +511,13 @@ pub fn ocr_recognize() {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        #[cfg(target_os = "linux")]
+        if let Some(captured) = try_wayland_native_screenshot() {
+            if captured {
+                recognize_window();
+            }
+            return;
+        }
         let window = screenshot_window();
         let window_ = window.clone();
         window.listen("success", move |event| {
@@ -508,6 +552,13 @@ pub fn ocr_translate() {
     }
     #[cfg(not(target_os = "macos"))]
     {
+        #[cfg(target_os = "linux")]
+        if let Some(captured) = try_wayland_native_screenshot() {
+            if captured {
+                image_translate();
+            }
+            return;
+        }
         let window = screenshot_window();
         let window_ = window.clone();
         window.listen("success", move |event| {
