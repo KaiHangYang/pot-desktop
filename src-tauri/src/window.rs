@@ -116,9 +116,13 @@ fn build_window(label: &str, title: &str) -> (WebviewWindow, bool) {
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true);
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(target_os = "windows")]
             {
                 builder = builder.transparent(true).decorations(false);
+            }
+            #[cfg(target_os = "linux")]
+            {
+                builder = builder.transparent(false).decorations(false);
             }
             #[cfg(not(target_os = "linux"))]
             {
@@ -174,10 +178,7 @@ fn translate_window() -> WebviewWindow {
     let monitor = get_window_monitor(&window);
     let dpi = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
 
-    let _ = window.set_size(tauri::PhysicalSize::new(
-        (width as f64) * dpi,
-        (height as f64) * dpi,
-    ));
+    let _ = window.set_size(tauri::LogicalSize::new(width as f64, height as f64));
 
     let position_type = match get("translate_window_position") {
         Some(v) => v.as_str().unwrap().to_string(),
@@ -274,10 +275,7 @@ fn tts_window() -> WebviewWindow {
     let monitor = get_window_monitor(&window);
     let dpi = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
 
-    let _ = window.set_size(tauri::PhysicalSize::new(
-        (width as f64) * dpi,
-        (height as f64) * dpi,
-    ));
+    let _ = window.set_size(tauri::LogicalSize::new(width as f64, height as f64));
 
     if let Some(monitor) = monitor {
         let monitor_size = monitor.size();
@@ -382,13 +380,7 @@ pub fn recognize_window() {
             400
         }
     };
-    let dpi = get_window_monitor(&window)
-        .map(|m| m.scale_factor())
-        .unwrap_or(1.0);
-    let _ = window.set_size(tauri::PhysicalSize::new(
-        (width as f64) * dpi,
-        (height as f64) * dpi,
-    ));
+    let _ = window.set_size(tauri::LogicalSize::new(width as f64, height as f64));
     let _ = window.center();
     window.emit("new_image", "").unwrap();
 }
@@ -417,13 +409,7 @@ pub fn asr_window() {
             400
         }
     };
-    let dpi = get_window_monitor(&window)
-        .map(|m| m.scale_factor())
-        .unwrap_or(1.0);
-    let _ = window.set_size(tauri::PhysicalSize::new(
-        (width as f64) * dpi,
-        (height as f64) * dpi,
-    ));
+    let _ = window.set_size(tauri::LogicalSize::new(width as f64, height as f64));
     let _ = window.center();
     let _ = window.show();
     let _ = window.set_focus();
@@ -454,40 +440,58 @@ fn screenshot_window() -> WebviewWindow {
 }
 
 #[cfg(target_os = "linux")]
-fn try_wayland_native_screenshot() -> Option<bool> {
-    let is_wayland = std::env::var("XDG_SESSION_TYPE")
+fn is_wayland_session() -> bool {
+    std::env::var("XDG_SESSION_TYPE")
         .map(|v| v.eq_ignore_ascii_case("wayland"))
         .unwrap_or(false)
         || std::env::var("WAYLAND_DISPLAY")
             .map(|v| !v.is_empty())
-            .unwrap_or(false);
-    if !is_wayland {
-        return None;
-    }
+            .unwrap_or(false)
+}
 
-    let app_handle = APP.get().unwrap();
-    let mut app_cache_dir_path = cache_dir().expect("Get Cache Dir Failed");
-    app_cache_dir_path.push(&app_handle.config().identifier);
-    if !app_cache_dir_path.exists() {
-        fs::create_dir_all(&app_cache_dir_path).expect("Create Cache Dir Failed");
-    }
-    app_cache_dir_path.push("pot_screenshot_cut.png");
-    let _ = fs::remove_file(&app_cache_dir_path);
+#[cfg(target_os = "linux")]
+fn portal_wayland_screenshot<F>(on_success: F)
+where
+    F: FnOnce() + Send + 'static,
+{
+    std::thread::spawn(move || {
+        let app_handle = APP.get().unwrap();
+        let mut app_cache_dir_path = cache_dir().expect("Get Cache Dir Failed");
+        app_cache_dir_path.push(&app_handle.config().identifier);
+        if !app_cache_dir_path.exists() {
+            let _ = fs::create_dir_all(&app_cache_dir_path);
+        }
+        app_cache_dir_path.push("pot_screenshot_cut.png");
+        let _ = fs::remove_file(&app_cache_dir_path);
 
-    let path = app_cache_dir_path.to_string_lossy().to_string();
-    if let Ok(output) = std::process::Command::new("gnome-screenshot")
-        .args(["-a", "-f", &path])
-        .output()
-    {
-        return Some(output.status.success() && app_cache_dir_path.exists());
-    }
-    if let Ok(output) = std::process::Command::new("flameshot")
-        .args(["gui", "-p", &path])
-        .output()
-    {
-        return Some(output.status.success() && app_cache_dir_path.exists());
-    }
-    None
+        let result = pollster::block_on(async {
+            let response = ashpd::desktop::screenshot::Screenshot::request()
+                .interactive(true)
+                .modal(true)
+                .send()
+                .await?
+                .response()?;
+            Ok::<String, ashpd::Error>(response.uri().as_str().to_string())
+        });
+
+        match result {
+            Ok(uri_str) => {
+                info!("Wayland portal screenshot URI: {}", uri_str);
+                if let Ok(url) = reqwest::Url::parse(&uri_str) {
+                    if let Ok(src_path) = url.to_file_path() {
+                        if let Err(e) = fs::copy(&src_path, &app_cache_dir_path) {
+                            warn!("Failed to copy portal screenshot: {}", e);
+                            return;
+                        }
+                        on_success();
+                    }
+                }
+            }
+            Err(e) => {
+                warn!("Wayland portal screenshot canceled or failed: {}", e);
+            }
+        }
+    });
 }
 
 pub fn ocr_recognize() {
@@ -516,10 +520,8 @@ pub fn ocr_recognize() {
     #[cfg(not(target_os = "macos"))]
     {
         #[cfg(target_os = "linux")]
-        if let Some(captured) = try_wayland_native_screenshot() {
-            if captured {
-                recognize_window();
-            }
+        if is_wayland_session() {
+            portal_wayland_screenshot(recognize_window);
             return;
         }
         let window = screenshot_window();
@@ -557,10 +559,8 @@ pub fn ocr_translate() {
     #[cfg(not(target_os = "macos"))]
     {
         #[cfg(target_os = "linux")]
-        if let Some(captured) = try_wayland_native_screenshot() {
-            if captured {
-                image_translate();
-            }
+        if is_wayland_session() {
+            portal_wayland_screenshot(image_translate);
             return;
         }
         let window = screenshot_window();

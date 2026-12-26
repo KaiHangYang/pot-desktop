@@ -4987,6 +4987,7 @@ name = "pot"
 version = "0.0.0"
 dependencies = [
  "arboard",
+ "ashpd",
  "base64 0.22.1",
  "dirs 5.0.1",
  "font-kit",
@@ -4996,6 +4997,7 @@ dependencies = [
  "macos-accessibility-client",
  "mouse_position",
  "once_cell",
+ "pollster",
  "reqwest 0.12.28",
  "reqwest_dav",
  "selection",
