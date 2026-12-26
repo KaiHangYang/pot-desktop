@@ -5,29 +5,36 @@ const appWindow = getCurrentWindow();
 import { listen } from '@tauri-apps/api/event';
 import { Button } from '@nextui-org/react';
 
-import { osType } from '../../utils/env';
 import './style.css';
 
 export default function WindowControl() {
     const [isMax, setIsMax] = useState(false);
 
     useEffect(() => {
-        listen('tauri://resize', async () => {
+        const unlisten = listen('tauri://resize', async () => {
             if (await appWindow.isMaximized()) {
                 setIsMax(true);
             } else {
                 setIsMax(false);
             }
         });
+        return () => {
+            unlisten.then((f) => f());
+        };
     }, []);
 
     return (
-        <div>
+        <div
+            className='relative z-10 flex'
+            onMouseDown={(e) => e.stopPropagation()}
+        >
             <Button
                 isIconOnly
                 variant='light'
                 className='w-[35px] h-[35px] rounded-none'
-                onPress={() => appWindow.minimize()}
+                onClick={() => {
+                    void appWindow.minimize();
+                }}
             >
                 <VscChromeMinimize className='text-[16px]' />
             </Button>
@@ -35,11 +42,11 @@ export default function WindowControl() {
                 isIconOnly
                 variant='light'
                 className='w-[35px] h-[35px] rounded-none'
-                onPress={() => {
+                onClick={() => {
                     if (isMax) {
-                        appWindow.unmaximize();
+                        void appWindow.unmaximize();
                     } else {
-                        appWindow.maximize();
+                        void appWindow.maximize();
                     }
                 }}
             >
@@ -48,8 +55,10 @@ export default function WindowControl() {
             <Button
                 isIconOnly
                 variant='light'
-                className={`w-[35px] h-[35px] rounded-none close-button ${osType === 'Linux' && 'rounded-tr-[10px]'}`}
-                onPress={() => appWindow.close()}
+                className='w-[35px] h-[35px] rounded-none close-button'
+                onClick={() => {
+                    void appWindow.close();
+                }}
             >
                 <VscChromeClose className='text-[16px]' />
             </Button>

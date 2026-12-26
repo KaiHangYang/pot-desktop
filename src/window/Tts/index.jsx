@@ -580,7 +580,7 @@ export default function Tts() {
     return (
         <div
             className={`bg-background h-screen w-screen flex flex-col justify-between select-none overflow-hidden ${
-                osType === 'Linux' ? 'rounded-[10px] border-1 border-default-100' : ''
+                osType === 'Linux' ? 'border-1 border-default-100' : ''
             }`}
         >
             {/* Top Bar (with drag region) */}

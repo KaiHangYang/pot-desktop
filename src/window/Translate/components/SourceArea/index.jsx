@@ -69,6 +69,12 @@ export default function SourceArea(props) {
             appWindow.show();
             appWindow.setFocus();
             setSourceText('', true);
+            setTimeout(() => {
+                if (textAreaRef.current) {
+                    textAreaRef.current.style.height = Math.max(textAreaRef.current.scrollHeight, 50) + 'px';
+                    textAreaRef.current.focus();
+                }
+            }, 60);
         } else if (text === '[IMAGE_TRANSLATE]') {
             setWindowType('[IMAGE_TRANSLATE]');
             const base64 = await invoke('get_base64');
@@ -280,7 +286,7 @@ export default function SourceArea(props) {
 
     useEffect(() => {
         textAreaRef.current.style.height = '50px';
-        textAreaRef.current.style.height = textAreaRef.current.scrollHeight + 'px';
+        textAreaRef.current.style.height = Math.max(textAreaRef.current.scrollHeight, 50) + 'px';
     }, [sourceText]);
 
     const detect_language = async (text) => {

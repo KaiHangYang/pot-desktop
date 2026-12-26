@@ -233,11 +233,11 @@ export default function Translate() {
         pluginList && (
             <div
                 className={`bg-background h-screen w-screen ${
-                    osType === 'Linux' && 'rounded-[10px] border-1 border-default-100'
+                    osType === 'Linux' && 'border-1 border-default-100'
                 }`}
             >
                 <div
-                    className='fixed top-[5px] left-[5px] right-[5px] h-[30px]'
+                    className='fixed top-[5px] left-[40px] right-[40px] h-[30px]'
                     data-tauri-drag-region='true'
                 />
                 <div className={`h-[35px] w-full flex ${osType === 'Darwin' ? 'justify-end' : 'justify-between'}`}>
@@ -246,8 +246,9 @@ export default function Translate() {
                         size='sm'
                         variant='flat'
                         disableAnimation
-                        className='my-auto bg-transparent'
-                        onPress={() => {
+                        className='my-auto bg-transparent relative z-10'
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={() => {
                             if (pined) {
                                 if (closeOnBlur) {
                                     unlisten = listenBlur();
@@ -267,8 +268,9 @@ export default function Translate() {
                         size='sm'
                         variant='flat'
                         disableAnimation
-                        className={`my-auto ${osType === 'Darwin' && 'hidden'} bg-transparent`}
-                        onPress={() => {
+                        className={`my-auto ${osType === 'Darwin' && 'hidden'} bg-transparent relative z-10`}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={() => {
                             void appWindow.close();
                         }}
                     >

@@ -105,12 +105,12 @@ export default function Asr() {
         serviceInstanceConfigMap !== null && (
             <div
                 className={`bg-background h-screen ${
-                    osType === 'Linux' && 'rounded-[10px] border-1 border-default-100'
+                    osType === 'Linux' && 'border-1 border-default-100'
                 }`}
             >
                 <div
                     data-tauri-drag-region='true'
-                    className='fixed top-[5px] left-[5px] right-[5px] h-[30px]'
+                    className='fixed top-[5px] left-[45px] right-[115px] h-[30px]'
                 />
                 <div className={`h-[35px] flex ${osType === 'Darwin' ? 'justify-end' : 'justify-between'}`}>
                     <Button
@@ -118,8 +118,9 @@ export default function Asr() {
                         size='sm'
                         variant='flat'
                         disableAnimation
-                        className='my-auto mx-[5px] bg-transparent'
-                        onPress={() => {
+                        className='my-auto mx-[5px] bg-transparent relative z-10'
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={() => {
                             if (pined) {
                                 if (closeOnBlur) {
                                     unlisten = listenBlur();
