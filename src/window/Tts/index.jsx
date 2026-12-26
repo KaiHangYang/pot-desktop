@@ -117,6 +117,51 @@ export default function Tts() {
 
     const createStreamPlayer = useCallback(
         (reqId) => {
+            const supportsMseMp3 =
+                typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported('audio/mpeg');
+
+            if (!supportsMseMp3) {
+                const chunks = [];
+                return {
+                    append: (chunk) => {
+                        if (reqId !== requestIdRef.current) return;
+                        chunks.push(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk));
+                    },
+                    end: () => {
+                        if (reqId !== requestIdRef.current || chunks.length === 0) return;
+                        const blob = new Blob(chunks, { type: 'audio/mpeg' });
+                        const objectUrl = URL.createObjectURL(blob);
+                        const audio = new Audio(objectUrl);
+                        streamAudioRef.current = audio;
+                        streamObjectUrlRef.current = objectUrl;
+                        audio.playbackRate = speedRef.current;
+
+                        audio.onplaying = () => {
+                            if (reqId === requestIdRef.current) {
+                                setStatus('playing');
+                            }
+                        };
+                        audio.onpause = () => {
+                            if (reqId === requestIdRef.current && !audio.ended) {
+                                setStatus('paused');
+                            }
+                        };
+                        audio.onended = () => {
+                            if (reqId === requestIdRef.current) {
+                                setStatus('ended');
+                            }
+                        };
+
+                        audio.play().catch((e) => {
+                            if (reqId === requestIdRef.current) {
+                                setStatus('error');
+                                setErrorMsg(e?.message || String(e));
+                            }
+                        });
+                    },
+                };
+            }
+
             const mediaSource = new MediaSource();
             const audio = new Audio();
             const objectUrl = URL.createObjectURL(mediaSource);
@@ -165,14 +210,12 @@ export default function Tts() {
             };
 
             mediaSource.addEventListener('sourceopen', () => {
-                if (MediaSource.isTypeSupported('audio/mpeg')) {
-                    sourceBuffer = mediaSource.addSourceBuffer('audio/mpeg');
-                    sourceBuffer.addEventListener('updateend', () => {
-                        isAppending = false;
-                        processQueue();
-                    });
+                sourceBuffer = mediaSource.addSourceBuffer('audio/mpeg');
+                sourceBuffer.addEventListener('updateend', () => {
+                    isAppending = false;
                     processQueue();
-                }
+                });
+                processQueue();
             });
 
             return {
