@@ -2,6 +2,7 @@ import { Store } from '@tauri-apps/plugin-store';
 import { appConfigDir, join } from '@tauri-apps/api/path';
 import { watch } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
+import { warn } from '@tauri-apps/plugin-log';
 
 let innerStore = null;
 
@@ -37,8 +38,12 @@ export async function initStore() {
     const appConfigDirPath = await appConfigDir();
     const appConfigPath = await join(appConfigDirPath, 'config.json');
     innerStore = await Store.load(appConfigPath);
-    const _ = await watch(appConfigPath, async () => {
-        await store.load();
-        await invoke('reload_store');
-    });
+    try {
+        await watch(appConfigPath, async () => {
+            await store.load();
+            await invoke('reload_store');
+        });
+    } catch (e) {
+        warn(`Failed to watch config.json: ${e}`);
+    }
 }

@@ -29,6 +29,10 @@
         "clipboard-manager:allow-write-text",
         "dialog:default",
         "fs:default",
+        "fs:allow-appconfig-read-recursive",
+        "fs:allow-appconfig-write-recursive",
+        "fs:allow-appcache-read-recursive",
+        "fs:allow-appcache-write-recursive",
         "fs:allow-read-file",
         "fs:allow-write-file",
         "fs:allow-read-text-file",
@@ -38,13 +42,18 @@
         "fs:allow-remove",
         "fs:allow-exists",
         "fs:allow-watch",
+        "fs:allow-unwatch",
         {
             "identifier": "fs:scope",
             "allow": [
-                "$APPCONFIG/**",
-                "$APPCACHE/**",
-                "$CONFIG/**",
-                "$CACHE/**"
+                { "path": "$APPCONFIG" },
+                { "path": "$APPCONFIG/**" },
+                { "path": "$APPCACHE" },
+                { "path": "$APPCACHE/**" },
+                { "path": "$CONFIG" },
+                { "path": "$CONFIG/**" },
+                { "path": "$CACHE" },
+                { "path": "$CACHE/**" }
             ]
         },
         "global-shortcut:default",

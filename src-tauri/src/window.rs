@@ -24,7 +24,6 @@ fn get_daemon_window() -> WebviewWindow {
                 WebviewUrl::App("daemon.html".into()),
             )
             .title("Daemon")
-            .additional_browser_args("--disable-web-security")
             .visible(false)
             .build()
             .unwrap()
@@ -33,12 +32,12 @@ fn get_daemon_window() -> WebviewWindow {
 }
 
 // Get monitor where the mouse is currently located
-fn get_current_monitor(x: i32, y: i32) -> Monitor {
+fn get_current_monitor(x: i32, y: i32) -> Option<Monitor> {
     info!("Mouse position: {}, {}", x, y);
     let daemon_window = get_daemon_window();
-    let monitors = daemon_window.available_monitors().unwrap();
+    let monitors = daemon_window.available_monitors().unwrap_or_default();
 
-    for m in monitors {
+    for m in &monitors {
         let size = m.size();
         let position = m.position();
 
@@ -48,11 +47,24 @@ fn get_current_monitor(x: i32, y: i32) -> Monitor {
             && y <= (position.y + size.height as i32)
         {
             info!("Current Monitor: {:?}", m);
-            return m;
+            return Some(m.clone());
         }
     }
-    warn!("Current Monitor not found, using primary monitor");
-    daemon_window.primary_monitor().unwrap().unwrap()
+    warn!("Current Monitor not found, using primary/first monitor");
+    daemon_window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| monitors.into_iter().next())
+}
+
+fn get_window_monitor(window: &WebviewWindow) -> Option<Monitor> {
+    window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .or_else(|| window.available_monitors().ok()?.into_iter().next())
 }
 
 // Creating a window on the mouse monitor
@@ -67,13 +79,12 @@ fn build_window(label: &str, title: &str) -> (WebviewWindow, bool) {
         }
     };
     let current_monitor = get_current_monitor(mouse_position.x, mouse_position.y);
-    let position = current_monitor.position();
 
     let app_handle = APP.get().unwrap();
     match app_handle.get_webview_window(label) {
         Some(v) => {
             info!("Window existence: {}", label);
-            v.set_focus().unwrap();
+            let _ = v.set_focus();
             (v, true)
         }
         None => {
@@ -83,11 +94,14 @@ fn build_window(label: &str, title: &str) -> (WebviewWindow, bool) {
                 label,
                 WebviewUrl::App("index.html".into()),
             )
-            .position(position.x.into(), position.y.into())
-            .additional_browser_args("--disable-web-security")
             .focused(true)
             .title(title)
             .visible(false);
+
+            if let Some(m) = current_monitor {
+                let position = m.position();
+                builder = builder.position(position.x.into(), position.y.into());
+            }
 
             if label == "asr" {
                 builder = builder.disable_drag_drop_handler();
@@ -121,11 +135,9 @@ fn build_window(label: &str, title: &str) -> (WebviewWindow, bool) {
 
 pub fn config_window() {
     let (window, _exists) = build_window("config", "Config");
-    window
-        .set_min_size(Some(tauri::LogicalSize::new(800, 400)))
-        .unwrap();
-    window.set_size(tauri::LogicalSize::new(800, 600)).unwrap();
-    window.center().unwrap();
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(800, 400)));
+    let _ = window.set_size(tauri::LogicalSize::new(800, 600));
+    let _ = window.center();
 }
 
 fn translate_window() -> WebviewWindow {
@@ -142,7 +154,7 @@ fn translate_window() -> WebviewWindow {
     if exists {
         return window;
     }
-    window.set_skip_taskbar(true).unwrap();
+    let _ = window.set_skip_taskbar(true);
     // Get Translate Window Size
     let width = match get("translate_window_width") {
         Some(v) => v.as_i64().unwrap(),
@@ -159,15 +171,13 @@ fn translate_window() -> WebviewWindow {
         }
     };
 
-    let monitor = window.current_monitor().unwrap().unwrap();
-    let dpi = monitor.scale_factor();
+    let monitor = get_window_monitor(&window);
+    let dpi = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
 
-    window
-        .set_size(tauri::PhysicalSize::new(
-            (width as f64) * dpi,
-            (height as f64) * dpi,
-        ))
-        .unwrap();
+    let _ = window.set_size(tauri::PhysicalSize::new(
+        (width as f64) * dpi,
+        (height as f64) * dpi,
+    ));
 
     let position_type = match get("translate_window_position") {
         Some(v) => v.as_str().unwrap().to_string(),
@@ -176,37 +186,37 @@ fn translate_window() -> WebviewWindow {
 
     match position_type.as_str() {
         "mouse" => {
-            // Adjust window position
-            let monitor_size = monitor.size();
-            let monitor_size_width = monitor_size.width as f64;
-            let monitor_size_height = monitor_size.height as f64;
-            let monitor_position = monitor.position();
-            let monitor_position_x = monitor_position.x as f64;
-            let monitor_position_y = monitor_position.y as f64;
+            if let Some(monitor) = monitor {
+                // Adjust window position
+                let monitor_size = monitor.size();
+                let monitor_size_width = monitor_size.width as f64;
+                let monitor_size_height = monitor_size.height as f64;
+                let monitor_position = monitor.position();
+                let monitor_position_x = monitor_position.x as f64;
+                let monitor_position_y = monitor_position.y as f64;
 
-            if mouse_position.x as f64 + width as f64 * dpi
-                > monitor_position_x + monitor_size_width
-            {
-                mouse_position.x -= (width as f64 * dpi) as i32;
-                if (mouse_position.x as f64) < monitor_position_x {
-                    mouse_position.x = monitor_position_x as i32;
+                if mouse_position.x as f64 + width as f64 * dpi
+                    > monitor_position_x + monitor_size_width
+                {
+                    mouse_position.x -= (width as f64 * dpi) as i32;
+                    if (mouse_position.x as f64) < monitor_position_x {
+                        mouse_position.x = monitor_position_x as i32;
+                    }
                 }
-            }
-            if mouse_position.y as f64 + height as f64 * dpi
-                > monitor_position_y + monitor_size_height
-            {
-                mouse_position.y -= (height as f64 * dpi) as i32;
-                if (mouse_position.y as f64) < monitor_position_y {
-                    mouse_position.y = monitor_position_y as i32;
+                if mouse_position.y as f64 + height as f64 * dpi
+                    > monitor_position_y + monitor_size_height
+                {
+                    mouse_position.y -= (height as f64 * dpi) as i32;
+                    if (mouse_position.y as f64) < monitor_position_y {
+                        mouse_position.y = monitor_position_y as i32;
+                    }
                 }
-            }
 
-            window
-                .set_position(tauri::PhysicalPosition::new(
+                let _ = window.set_position(tauri::PhysicalPosition::new(
                     mouse_position.x,
                     mouse_position.y,
-                ))
-                .unwrap();
+                ));
+            }
         }
         _ => {
             let position_x = match get("translate_window_position_x") {
@@ -217,12 +227,10 @@ fn translate_window() -> WebviewWindow {
                 Some(v) => v.as_i64().unwrap(),
                 None => 0,
             };
-            window
-                .set_position(tauri::PhysicalPosition::new(
-                    (position_x as f64) * dpi,
-                    (position_y as f64) * dpi,
-                ))
-                .unwrap();
+            let _ = window.set_position(tauri::PhysicalPosition::new(
+                (position_x as f64) * dpi,
+                (position_y as f64) * dpi,
+            ));
         }
     }
 
@@ -257,48 +265,46 @@ fn tts_window() -> WebviewWindow {
     if exists {
         return window;
     }
-    window.set_skip_taskbar(true).unwrap();
-    window.set_always_on_top(true).unwrap();
+    let _ = window.set_skip_taskbar(true);
+    let _ = window.set_always_on_top(true);
 
     let width: i64 = 360;
     let height: i64 = 156;
 
-    let monitor = window.current_monitor().unwrap().unwrap();
-    let dpi = monitor.scale_factor();
+    let monitor = get_window_monitor(&window);
+    let dpi = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
 
-    window
-        .set_size(tauri::PhysicalSize::new(
-            (width as f64) * dpi,
-            (height as f64) * dpi,
-        ))
-        .unwrap();
+    let _ = window.set_size(tauri::PhysicalSize::new(
+        (width as f64) * dpi,
+        (height as f64) * dpi,
+    ));
 
-    let monitor_size = monitor.size();
-    let monitor_size_width = monitor_size.width as f64;
-    let monitor_size_height = monitor_size.height as f64;
-    let monitor_position = monitor.position();
-    let monitor_position_x = monitor_position.x as f64;
-    let monitor_position_y = monitor_position.y as f64;
+    if let Some(monitor) = monitor {
+        let monitor_size = monitor.size();
+        let monitor_size_width = monitor_size.width as f64;
+        let monitor_size_height = monitor_size.height as f64;
+        let monitor_position = monitor.position();
+        let monitor_position_x = monitor_position.x as f64;
+        let monitor_position_y = monitor_position.y as f64;
 
-    if mouse_position.x as f64 + width as f64 * dpi > monitor_position_x + monitor_size_width {
-        mouse_position.x -= (width as f64 * dpi) as i32;
-        if (mouse_position.x as f64) < monitor_position_x {
-            mouse_position.x = monitor_position_x as i32;
+        if mouse_position.x as f64 + width as f64 * dpi > monitor_position_x + monitor_size_width {
+            mouse_position.x -= (width as f64 * dpi) as i32;
+            if (mouse_position.x as f64) < monitor_position_x {
+                mouse_position.x = monitor_position_x as i32;
+            }
         }
-    }
-    if mouse_position.y as f64 + height as f64 * dpi > monitor_position_y + monitor_size_height {
-        mouse_position.y -= (height as f64 * dpi) as i32;
-        if (mouse_position.y as f64) < monitor_position_y {
-            mouse_position.y = monitor_position_y as i32;
+        if mouse_position.y as f64 + height as f64 * dpi > monitor_position_y + monitor_size_height {
+            mouse_position.y -= (height as f64 * dpi) as i32;
+            if (mouse_position.y as f64) < monitor_position_y {
+                mouse_position.y = monitor_position_y as i32;
+            }
         }
-    }
 
-    window
-        .set_position(tauri::PhysicalPosition::new(
+        let _ = window.set_position(tauri::PhysicalPosition::new(
             mouse_position.x,
             mouse_position.y,
-        ))
-        .unwrap();
+        ));
+    }
 
     window
 }
@@ -329,7 +335,7 @@ pub fn input_translate() {
         None => "mouse".to_string(),
     };
     if position_type == "mouse" {
-        window.center().unwrap();
+        let _ = window.center();
     }
 
     window.emit("new_text", "[INPUT_TRANSLATE]").unwrap();
@@ -376,15 +382,14 @@ pub fn recognize_window() {
             400
         }
     };
-    let monitor = window.current_monitor().unwrap().unwrap();
-    let dpi = monitor.scale_factor();
-    window
-        .set_size(tauri::PhysicalSize::new(
-            (width as f64) * dpi,
-            (height as f64) * dpi,
-        ))
-        .unwrap();
-    window.center().unwrap();
+    let dpi = get_window_monitor(&window)
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    let _ = window.set_size(tauri::PhysicalSize::new(
+        (width as f64) * dpi,
+        (height as f64) * dpi,
+    ));
+    let _ = window.center();
     window.emit("new_image", "").unwrap();
 }
 
@@ -412,17 +417,16 @@ pub fn asr_window() {
             400
         }
     };
-    let monitor = window.current_monitor().unwrap().unwrap();
-    let dpi = monitor.scale_factor();
-    window
-        .set_size(tauri::PhysicalSize::new(
-            (width as f64) * dpi,
-            (height as f64) * dpi,
-        ))
-        .unwrap();
-    window.center().unwrap();
-    window.show().unwrap();
-    window.set_focus().unwrap();
+    let dpi = get_window_monitor(&window)
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
+    let _ = window.set_size(tauri::PhysicalSize::new(
+        (width as f64) * dpi,
+        (height as f64) * dpi,
+    ));
+    let _ = window.center();
+    let _ = window.show();
+    let _ = window.set_focus();
 }
 
 pub fn asr_record() {
